@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When the Mountain Calls — ASCII Roguelike</title>
+<style>
+  * { box-sizing: border-box; }
+  body { background:#0b0f16; color:#dbe4f5; margin:0; padding:8px 16px;
+         font-family: ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+  h1 { font-size:23px; margin:0; letter-spacing:1px; color:#ffd479; }
+  h1 .subtitle { font-size:15px; color:#8b98b8; letter-spacing:0; }
+  .topbar { display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:7px; }
+  .seedbox { margin-left:auto; font-size:14px; color:#8b98b8; }
+  input { background:#0d1117; color:#fff; border:1px solid #3a4a73; border-radius:6px;
+          padding:5px 8px; font:inherit; }
+  button { background:#1c2740; color:#dbe4f5; border:1px solid #3a4a73; border-radius:6px;
+           padding:4px 8px; cursor:pointer; font:inherit; font-size:12.5px; }
+  button:hover { background:#27355a; }
+  #hud { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:6px; }
+  .pill { background:#16203a; border:1px solid #2e4066; border-radius:999px;
+          padding:3px 11px; font-size:14.5px; }
+  .pill b { color:#ffd479; }
+  .stormpill { background:#2a2140; border-color:#6b4fa1; color:#d9c8ff; }
+  .relicpill { background:#3a2c10; border-color:#a97e2f; color:#ffe1a1; }
+  .wrap { display:grid; grid-template-columns:668px 1fr; gap:14px; align-items:start; }
+  .mappanel { background:#0d1322; border:1px solid #26314d; border-radius:10px; padding:8px 12px; position:relative; }
+  #map { font-size:16.5px; line-height:1.0; letter-spacing:3.8px; white-space:pre; margin:0; }
+  .g-player { color:#111; background:#ffd479; font-weight:bold; border-radius:3px; }
+  .g-rock { color:#5b6a8c; } .g-peak { color:#e8eefc; font-weight:bold; }
+  .g-water { color:#4da3ff; } .g-pine { color:#3fae6a; } .g-gate { color:#2dd4bf; font-weight:bold; }
+  .g-quest { color:#ff5fd2; font-weight:bold; } .g-clue { color:#37e0e0; font-weight:bold; }
+  .g-gear { color:#ffd479; font-weight:bold; } .g-food { color:#d29a5b; }
+  .g-shrine { color:#7ee0a3; font-weight:bold; }
+  .g-wolf { color:#ff9f43; font-weight:bold; } .g-wisp { color:#b78bff; font-weight:bold; }
+  .g-beast { color:#ff5f56; font-weight:bold; } .g-questmob { background:#4a1030; border-radius:3px; }
+  .g-floor { color:#33415e; }
+  .controls { margin-top:8px; display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+  .keys { color:#8b98b8; font-size:12.5px; margin-top:5px; }
+  .sidecol { display:flex; flex-direction:column; gap:7px; }
+  #side { display:flex; flex-direction:column; gap:7px; }
+  .box { background:#121a2e; border:1px solid #26314d; border-radius:10px;
+         padding:7px 12px; font-size:14px; line-height:1.4; }
+  .questbox { border-color:#2f6b4f; background:#0f2119; }
+  .questbox b { color:#7ee0a3; }
+  .clue { color:#37e0e0; } .clue.dim { color:#7d8aa8; }
+  .encounter { border-color:#8c3a34; background:#26141a; }
+  .encounter.calm { border-color:#26314d; background:#121a2e; color:#a9b7d4; }
+  .encounter b { color:#ffb3ab; } .encounter.calm b { color:#dbe4f5; }
+  .intent { color:#ffd479; font-weight:bold; }
+  .choices { margin-top:4px; } .choices b { color:#fff; }
+  .mobhp { color:#ff9f43; }
+  .bar { letter-spacing:1px; } .hpbar { color:#ff7b72; } .stambar { color:#7ee0a3; }
+  .gear-have { color:#ffd479; } .gear-miss { color:#66779c; }
+  #outcome:empty { display:none; }
+  .outcome { position:absolute; left:12px; right:12px; bottom:86px; border-radius:10px;
+             padding:12px 14px; font-size:17px; box-shadow:0 6px 24px rgba(0,0,0,.55);
+             font-weight:bold; line-height:1.4; }
+  .outcome.won { background:#123524; border:2px solid #7ee0a3; color:#c9f5da; }
+  .outcome.dead { background:#35151a; border:2px solid #ff5f56; color:#ffd2cd; }
+  .outcome-sub { font-size:13.5px; font-weight:normal; color:#a9b7d4; }
+  #log { margin-top:0; background:#0d1322; border:1px solid #26314d; border-radius:10px;
+         padding:7px 12px; font-size:13px; line-height:1.45; }
+  .log-quest { color:#7ee0a3; } .log-gear { color:#ffd479; } .log-bad { color:#ff9d94; }
+  .log-good { color:#a7e8bd; } .log-storm { color:#d9c8ff; } .log-plain { color:#b9c6e2; }
+  footer { margin-top:4px; color:#8b98b8; font-size:12px; line-height:1.35; }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <h1 id="title">⛰ WHEN THE MOUNTAIN CALLS</h1>
+    <span class="seedbox">Seed <input id="seed" value="mountain-1" size="13">
+      <button id="newrun">New run (N)</button>
+      <button id="randomseed">Random seed</button></span>
+  </div>
+  <div id="hud"></div>
+  <div class="wrap">
+    <div class="mappanel">
+      <pre id="map" aria-label="ASCII map of the nine-region mountain pass"></pre>
+      <div class="controls">
+        <button data-move="0,-1">↑</button><button data-move="-1,0">←</button>
+        <button data-move="0,1">↓</button><button data-move="1,0">→</button>
+        <button data-act="strike-nearest">Strike F</button>
+        <button data-act="shove">Shove V</button>
+        <button data-act="brace">Brace B</button>
+        <button data-act="counter">Counter G</button>
+        <button data-act="eat">Eat 1</button>
+        <button data-act="wait">Wait .</button>
+      </div>
+      <div class="keys">Keys: arrows/WASD move (bump = strike) · F strike · V shove · B brace ·
+        G gear counter · 1 eat · . wait · E interact · N new run. Death ends the run.</div>
+      <div id="outcome"></div>
+    </div>
+    <div class="sidecol">
+      <div id="side"></div>
+      <div id="log" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+  <footer>
+    <div id="legend"></div>
+    <div id="credits"></div>
+  </footer>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
